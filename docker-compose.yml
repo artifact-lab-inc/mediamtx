@@ -1,0 +1,42 @@
+services:
+  mediamtx:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: mediamtx
+    ports:
+      # RTSP
+      - "8554:8554"
+      # RTMP
+      - "1935:1935"
+      # HLS
+      - "8888:8888"
+      # WebRTC
+      - "8889:8889"
+      # API
+      - "9997:9997"
+      # Metrics
+      - "9998:9998"
+      # UDP for WebRTC
+      - "8189:8189/udp"
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+      - mediamtx_recordings:/recordings
+    environment:
+      - MTX_PROTOCOLS=tcp
+    restart: unless-stopped
+
+  # Web UI for testing
+  mediamtx-ui:
+    image: nginx:alpine
+    container_name: mediamtx-ui
+    ports:
+      - "3000:80"
+    volumes:
+      - ./web-ui:/usr/share/nginx/html:ro
+    restart: unless-stopped
+    depends_on:
+      - mediamtx
+
+volumes:
+  mediamtx_recordings:

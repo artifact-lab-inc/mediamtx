@@ -1,0 +1,40 @@
+FROM golang:1.25-alpine3.22 AS builder
+
+# Install dependencies
+RUN apk add --no-cache git make
+
+# Set working directory
+WORKDIR /app
+
+# Copy go mod files
+COPY go.mod go.sum ./
+
+# Download dependencies
+RUN go mod download
+
+# Copy source code
+COPY . .
+
+# Generate assets
+RUN go generate ./...
+
+# Build the binary
+RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o mediamtx .
+
+# Final stage
+FROM alpine:3.22
+
+# Install ca-certificates for HTTPS
+RUN apk --no-cache add ca-certificates
+
+WORKDIR /root/
+
+# Copy the binary and config
+COPY --from=builder /app/mediamtx .
+COPY --from=builder /app/mediamtx.yml .
+
+# Expose ports
+EXPOSE 8554 1935 8888 8889 9997 9998 8189/udp
+
+# Run the binary
+CMD ["./mediamtx"]

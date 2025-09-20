@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediaMTX WebRTC Test Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .status-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .card h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.3rem;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+        
+        .btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 5px;
+            transition: all 0.3s ease;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        
+        .btn-success {
+            background: linear-gradient(45deg, #28a745, #20c997);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(45deg, #dc3545, #fd7e14);
+        }
+        
+        .status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        
+        .status.online {
+            background: #28a745;
+            color: white;
+        }
+        
+        .status.offline {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .status.testing {
+            background: #ffc107;
+            color: black;
+        }
+        
+        video {
+            width: 100%;
+            max-width: 100%;
+            border-radius: 8px;
+            background: #000;
+        }
+        
+        .video-container {
+            position: relative;
+            margin: 15px 0;
+        }
+        
+        .controls {
+            margin: 15px 0;
+        }
+        
+        input[type="text"] {
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            margin: 5px;
+            font-size: 14px;
+        }
+        
+        .logs {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 15px 0;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .quick-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 15px 0;
+        }
+        
+        .quick-links a {
+            color: #667eea;
+            text-decoration: none;
+            padding: 8px 16px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            font-size: 13px;
+            transition: all 0.3s ease;
+        }
+        
+        .quick-links a:hover {
+            background: #667eea;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎮 MediaMTX WebRTC Dashboard</h1>
+            <p>Real-time streaming test interface for game development</p>
+        </div>
+        
+        <div class="status-card">
+            <h3>📊 Server Status</h3>
+            <div id="server-status">
+                <span>WebRTC Server: <span class="status testing" id="webrtc-status">Checking...</span></span>
+                <span>API Server: <span class="status testing" id="api-status">Checking...</span></span>
+                <span>HLS Server: <span class="status testing" id="hls-status">Checking...</span></span>
+            </div>
+            <div class="quick-links">
+                <a href="http://localhost:8889/publish/" target="_blank">📤 Publisher Interface</a>
+                <a href="http://localhost:9997/" target="_blank">🔧 API Docs</a>
+                <a href="http://localhost:8888/" target="_blank">📺 HLS Streams</a>
+            </div>
+        </div>
+        
+        <div class="grid">
+            <div class="card">
+                <h3>📤 WebRTC Publisher</h3>
+                <div class="controls">
+                    <input type="text" id="publish-stream" placeholder="Stream name (e.g., gamestream)" value="gamestream">
+                    <button class="btn" onclick="startPublish()">Start Publishing</button>
+                    <button class="btn btn-danger" onclick="stopPublish()">Stop</button>
+                </div>
+                <div class="video-container">
+                    <video id="local-video" autoplay muted playsinline></video>
+                </div>
+                <div class="logs" id="publish-logs">Ready to publish...</div>
+            </div>
+            
+            <div class="card">
+                <h3>📥 WebRTC Viewer</h3>
+                <div class="controls">
+                    <input type="text" id="view-stream" placeholder="Stream name to view" value="gamestream">
+                    <button class="btn btn-success" onclick="startViewing()">Start Viewing</button>
+                    <button class="btn btn-danger" onclick="stopViewing()">Stop</button>
+                </div>
+                <div class="video-container">
+                    <video id="remote-video" autoplay playsinline controls></video>
+                </div>
+                <div class="logs" id="view-logs">Ready to view streams...</div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h3>🔧 Stream Management</h3>
+            <div class="controls">
+                <button class="btn" onclick="listStreams()">📋 List Active Streams</button>
+                <button class="btn" onclick="getServerStats()">📊 Server Stats</button>
+                <button class="btn" onclick="testConnection()">🔍 Test Connection</button>
+                <button class="btn btn-danger" onclick="clearLogs()">🗑️ Clear Logs</button>
+            </div>
+            <div class="logs" id="management-logs">Server management console...</div>
+        </div>
+        
+        <div class="card">
+            <h3>🎮 Game Development Examples</h3>
+            <p>Quick test scenarios for game development:</p>
+            <div class="controls">
+                <button class="btn" onclick="simulateGameStream()">🎲 Simulate Game Stream</button>
+                <button class="btn" onclick="testLatency()">⚡ Test Latency</button>
+                <button class="btn" onclick="stressTest()">💪 Stress Test</button>
+            </div>
+            <div class="logs" id="game-logs">Game development testing tools...</div>
+        </div>
+    </div>
+
+    <script>
+        let localStream = null;
+        let remoteStream = null;
+        let publisherPc = null;
+        let viewerPc = null;
+        
+        // Check server status on load
+        window.addEventListener('load', checkServerStatus);
+        
+        async function checkServerStatus() {
+            const endpoints = [
+                { id: 'webrtc-status', url: 'http://localhost:8889/', name: 'WebRTC' },
+                { id: 'api-status', url: 'http://localhost:9997/', name: 'API' },
+                { id: 'hls-status', url: 'http://localhost:8888/', name: 'HLS' }
+            ];
+            
+            for (const endpoint of endpoints) {
+                try {
+                    const response = await fetch(endpoint.url, { method: 'HEAD' });
+                    const statusEl = document.getElementById(endpoint.id);
+                    if (response.ok || response.status === 404) {
+                        statusEl.textContent = 'Online';
+                        statusEl.className = 'status online';
+                    } else {
+                        throw new Error('Server not responding');
+                    }
+                } catch (error) {
+                    const statusEl = document.getElementById(endpoint.id);
+                    statusEl.textContent = 'Offline';
+                    statusEl.className = 'status offline';
+                    log('management-logs', `❌ ${endpoint.name} server is offline`);
+                }
+            }
+        }
+        
+        function log(logId, message) {
+            const timestamp = new Date().toLocaleTimeString();
+            const logElement = document.getElementById(logId);
+            logElement.innerHTML += `[${timestamp}] ${message}<br>`;
+            logElement.scrollTop = logElement.scrollHeight;
+        }
+        
+        function clearLogs() {
+            ['publish-logs', 'view-logs', 'management-logs', 'game-logs'].forEach(id => {
+                document.getElementById(id).innerHTML = '';
+            });
+            log('management-logs', '🧹 Logs cleared');
+        }
+        
+        async function startPublish() {
+            try {
+                const streamName = document.getElementById('publish-stream').value || 'gamestream';
+                log('publish-logs', `🚀 Starting to publish stream: ${streamName}`);
+                
+                // Get user media
+                localStream = await navigator.mediaDevices.getUserMedia({
+                    video: true,
+                    audio: true
+                });
+                
+                document.getElementById('local-video').srcObject = localStream;
+                log('publish-logs', '📹 Camera and microphone accessed successfully');
+                
+                // Note: This is a simplified example. In a real implementation,
+                // you would need to implement the WebRTC signaling with MediaMTX
+                log('publish-logs', '💡 Ready to implement WebRTC publishing to MediaMTX');
+                log('publish-logs', '📝 Visit http://localhost:8889/publish/ for the built-in publisher');
+                
+            } catch (error) {
+                log('publish-logs', `❌ Error starting publish: ${error.message}`);
+            }
+        }
+        
+        function stopPublish() {
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+                localStream = null;
+                document.getElementById('local-video').srcObject = null;
+                log('publish-logs', '⏹️ Publishing stopped');
+            }
+        }
+        
+        async function startViewing() {
+            const streamName = document.getElementById('view-stream').value || 'gamestream';
+            log('view-logs', `📺 Attempting to view stream: ${streamName}`);
+            log('view-logs', '💡 Visit http://localhost:8889/' + streamName + '/ for the built-in viewer');
+            
+            // Open the MediaMTX viewer in a new window
+            window.open(`http://localhost:8889/${streamName}/`, '_blank');
+        }
+        
+        function stopViewing() {
+            if (remoteStream) {
+                document.getElementById('remote-video').srcObject = null;
+                log('view-logs', '⏹️ Viewing stopped');
+            }
+        }
+        
+        async function listStreams() {
+            try {
+                log('management-logs', '📋 Fetching active streams...');
+                const response = await fetch('http://localhost:9997/v3/paths/list');
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.items && data.items.length > 0) {
+                        log('management-logs', `📊 Found ${data.items.length} active streams:`);
+                        data.items.forEach((stream, index) => {
+                            log('management-logs', `${index + 1}. ${stream.name} (${stream.sourceReady ? 'Live' : 'Ready'})`);
+                        });
+                    } else {
+                        log('management-logs', '📭 No active streams found');
+                    }
+                } else {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+            } catch (error) {
+                log('management-logs', `❌ Error fetching streams: ${error.message}`);
+            }
+        }
+        
+        async function getServerStats() {
+            try {
+                log('management-logs', '📊 Fetching server statistics...');
+                const response = await fetch('http://localhost:9997/v3/config/global/get');
+                if (response.ok) {
+                    log('management-logs', '✅ Server is responding to API calls');
+                    log('management-logs', '📈 Check http://localhost:9998/metrics for detailed metrics');
+                } else {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+            } catch (error) {
+                log('management-logs', `❌ Error fetching stats: ${error.message}`);
+            }
+        }
+        
+        async function testConnection() {
+            log('management-logs', '🔍 Testing connection to MediaMTX...');
+            
+            const tests = [
+                { name: 'WebRTC HTTP', url: 'http://localhost:8889/' },
+                { name: 'API', url: 'http://localhost:9997/' },
+                { name: 'HLS', url: 'http://localhost:8888/' }
+            ];
+            
+            for (const test of tests) {
+                try {
+                    const startTime = Date.now();
+                    const response = await fetch(test.url, { method: 'HEAD' });
+                    const duration = Date.now() - startTime;
+                    
+                    if (response.ok || response.status === 404) {
+                        log('management-logs', `✅ ${test.name}: OK (${duration}ms)`);
+                    } else {
+                        log('management-logs', `⚠️ ${test.name}: HTTP ${response.status} (${duration}ms)`);
+                    }
+                } catch (error) {
+                    log('management-logs', `❌ ${test.name}: ${error.message}`);
+                }
+            }
+        }
+        
+        function simulateGameStream() {
+            log('game-logs', '🎲 Simulating game streaming scenario...');
+            log('game-logs', '📝 For game development, consider:');
+            log('game-logs', '• Low latency WebRTC for real-time gameplay');
+            log('game-logs', '• Screen capture for game streaming');
+            log('game-logs', '• Audio mixing for game + voice chat');
+            log('game-logs', '• Multiple stream qualities for different devices');
+            log('game-logs', '💡 Use MediaMTX APIs to programmatically control streams');
+        }
+        
+        function testLatency() {
+            log('game-logs', '⚡ Testing latency characteristics...');
+            const startTime = Date.now();
+            
+            fetch('http://localhost:9997/v3/config/global/get')
+                .then(() => {
+                    const latency = Date.now() - startTime;
+                    log('game-logs', `📊 API Response Time: ${latency}ms`);
+                    
+                    if (latency < 50) {
+                        log('game-logs', '🟢 Excellent latency for real-time games');
+                    } else if (latency < 100) {
+                        log('game-logs', '🟡 Good latency for most game applications');
+                    } else {
+                        log('game-logs', '🟠 Consider optimizing for real-time games');
+                    }
+                })
+                .catch(error => {
+                    log('game-logs', `❌ Latency test failed: ${error.message}`);
+                });
+        }
+        
+        function stressTest() {
+            log('game-logs', '💪 Running basic stress test...');
+            log('game-logs', '📊 Making multiple concurrent API calls...');
+            
+            const promises = [];
+            const startTime = Date.now();
+            
+            for (let i = 0; i < 10; i++) {
+                promises.push(fetch('http://localhost:9997/v3/paths/list'));
+            }
+            
+            Promise.allSettled(promises).then(results => {
+                const duration = Date.now() - startTime;
+                const successful = results.filter(r => r.status === 'fulfilled').length;
+                
+                log('game-logs', `✅ Completed ${successful}/10 requests in ${duration}ms`);
+                log('game-logs', `📈 Average: ${Math.round(duration/10)}ms per request`);
+                
+                if (successful === 10 && duration < 1000) {
+                    log('game-logs', '🚀 Server handling concurrent requests well');
+                } else {
+                    log('game-logs', '⚠️ Consider server optimization for high load');
+                }
+            });
+        }
+        
+        // Auto-refresh server status every 30 seconds
+        setInterval(checkServerStatus, 30000);
+    </script>
+</body>
+</html>
